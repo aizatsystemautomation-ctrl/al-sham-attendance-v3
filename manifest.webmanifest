@@ -18,5 +18,7 @@
       "sizes": "512x512",
       "type": "image/png"
     }
-  ]
+  ],
+  "prefer_related_applications": false,
+  "description": "Al Sham Attendance Management \u2014 Admin and Teacher Portal"
 }
