@@ -1,4 +1,4 @@
-/* Al Sham V3.1.7 — local analysis and PDF renderer, no external services. */
+/* Al Sham V3.1.9 — local analysis and PDF renderer, no external services. */
 (function(){
 'use strict';
 const blue='#173b91',navy='#142b70',gold='#caa54c',ink='#18294b',muted='#60708b',pale='#f0f3fa';
@@ -13,6 +13,19 @@ const dayName=x=>days[x.iso_weekday]||new Date(x.session_date+'T12:00:00Z').toLo
 const clean=x=>String(x??'').trim();
 const mark=z=>z.test_mark!==null&&z.test_mark!==undefined&&z.test_mark!==''&&Number.isFinite(Number(z.test_mark))&&Number(z.test_mark)>=0&&Number(z.test_mark)<=100?Number(z.test_mark):null;
 const fmt=n=>n===null?'—':Number(n.toFixed(2))+'%';
+const taskPrefix='\u2063• ';
+function unpackTasks(text){
+ const s=String(text??'');
+ return !s.trim()?[]:s.startsWith(taskPrefix)?s.slice(taskPrefix.length).split('\n'+taskPrefix):[s];
+}
+function packTasks(values){
+ const a=values.map(x=>x.replaceAll('\u2063• ','• ').trim()).filter(Boolean);
+ return a.length>1?taskPrefix+a.join('\n'+taskPrefix):a[0]||null;
+}
+function taskText(value){
+ const a=unpackTasks(value);
+ return a.length?a.map((v,i)=>(i+1)+'. '+v).join('\n'):'—';
+}
 function build(a,subject='',from='',to=''){
  const m=a.period_month.slice(0,7);if(from&&(!from.startsWith(m+'-')||from>to&&to))throw Error('Choose a valid start date in the selected month.');
  if(to&&!to.startsWith(m+'-'))throw Error('Choose an end date in the selected month.');
@@ -111,7 +124,7 @@ async function makePDF(model,logo){
   const teacher='Teacher: '+clean(r.teacher_name);
   const items=[];
   if(r.replacement)items.push('Replacement for: '+clean(r.replacement.original_teacher_name)+' · '+(days[r.replacement.original_iso_weekday]||'')+' · '+clean(r.replacement.original_session_slot));
-  for(const z of r.subjects){items.push(clean(z.name)+' | Test: '+fmt(mark(z))+'\nProgress: '+(clean(z.progress)||'—')+(clean(z.remark)?'\nRemark: '+clean(z.remark):''));}
+  for(const z of r.subjects){items.push(clean(z.name)+' | Test: '+fmt(mark(z))+'\nProgress\n'+taskText(z.progress)+(clean(z.remark)?'\nRemark: '+clean(z.remark):''));}
   if(!items.length)items.push('No academic entries.');
   const lines=items.flatMap((s,j)=>wrap(p.ctx,s,bodyW-20,11).concat(j<items.length-1?['']:[]));
   const headingLines=wrap(p.ctx,heading,bodyW-20,11,'700'),teacherLines=wrap(p.ctx,teacher,bodyW-20,10);
@@ -127,5 +140,5 @@ async function makePDF(model,logo){
 async function generate(model){return makePDF(model,await loadLogo());}
 function base64(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(Error('Unable to read PDF'));reader.readAsDataURL(blob);});}
 function save(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
-window.AttendanceReport={build,drawWeb,generate,base64,save,fmt,dayName,displayDate,palette,makePDF};
+window.AttendanceReport={packTasks,unpackTasks,taskText,build,drawWeb,generate,base64,save,fmt,dayName,displayDate,palette,makePDF};
 })();
